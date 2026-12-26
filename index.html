@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Draftyard</title>
+<meta name="claude:search" content="A building prototype and planning tool. Place rooms on a plot, view the building in 3D, watch it rise, and get a rough area, cost and schedule estimate.">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4f4;--card:#fff;--ink:#1b1f23;--line:#c9ced3;--accent:#1b1f23;--on:#fff;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15181b;--card:#1f2327;--ink:#e6e8ea;--line:#434a51;--accent:#e6e8ea;--on:#15181b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15181b;--card:#1f2327;--ink:#e6e8ea;--line:#434a51;--accent:#e6e8ea;--on:#15181b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+main{max-width:1072px;margin:auto;padding:16px}
+h1,h2{font-family:Manrope,system-ui,sans-serif;margin:0 0 8px;line-height:1.1}h1{font-size:1.6rem}h2{font-size:1.25rem;margin-top:24px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:end}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:2px;padding:8px 10px}
+button{cursor:pointer;font-weight:600}button[aria-pressed=true],.go{background:var(--accent);color:var(--on);border-color:var(--accent)}
+label{display:grid;font-size:13px}input{width:100px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+canvas{display:block;width:100%;aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:2px;touch-action:none}
+#warn{color:#e0483e;font-weight:600;min-height:1.5em}
+table{width:100%;border-collapse:collapse}td{padding:6px 0;border-bottom:1px solid var(--line)}td+td{text-align:right}
+
+h1,h2,h3{font-family:Syne,system-ui,sans-serif;line-height:1.05}
+html{scroll-behavior:smooth;scroll-padding-top:calc(64px + env(safe-area-inset-top,0px))}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:14px 20px;background:#101a33;color:#fff}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#101a33;z-index:9}
+nav b{font:800 20px Syne,sans-serif;margin-right:auto}nav a{color:#fff;text-decoration:none;font-size:14px}
+header{background:#101a33;color:#fff;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:center;gap:24px;padding:48px max(20px,calc((100% - 1040px)/2))}
+header h1{font-size:clamp(2.4rem,7vw,4.6rem);margin:0 0 16px}header p{color:#c5cde0;max-width:44ch;font-size:17px}
+.cta{display:inline-block;background:#d9ad55;color:#101a33;padding:14px 22px;font-weight:600;text-decoration:none;margin-top:8px}
+#hero{background:none;border:0}
+main h2{font-size:clamp(1.6rem,4vw,2.4rem);margin:48px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:14px}
+.grid button{padding:12px;text-align:left;border-top:4px solid #d9ad55}.grid svg{width:100%;aspect-ratio:1;display:block;margin-bottom:8px}
+.steps{padding-left:20px;max-width:65ch}.steps li{margin-bottom:12px}
+footer{background:#101a33;color:#c5cde0;padding:32px 20px;margin-top:48px;text-align:center}
+</style>
+</head>
+<body>
+<nav aria-label="Main"><b>Draftyard</b><a href="#projects">Projects</a><a href="#studio">Studio</a><a href="#famous">Landmarks</a><a href="#process">Process</a></nav>
+<header><div><h1>Test the building before you build it.</h1>
+<p>Plan rooms to scale, turn them into a 3D massing model and check area, cost and programme at concept stage.</p>
+<a class="cta" href="#studio">Open the studio</a></div>
+<canvas id="hero" role="img" aria-label="A wireframe building slowly rotating"></canvas></header>
+<main>
+<h2 id="projects">Start from a project</h2>
+<div class="grid" id="gallery"></div>
+<h2 id="studio">Studio</h2>
+<div class="row">Template <button data-t="home">Family house</button><button data-t="studio">Studio</button><button data-t="office">Small office</button></div>
+<div class="row">
+<label>Plot width (m)<input id="pw" type="number" min="6" max="40"></label>
+<label>Plot depth (m)<input id="pd" type="number" min="6" max="40"></label>
+<label>Floor height (m)<input id="fh" type="number" min="2.4" max="6" step="0.1"></label>
+</div>
+<div class="two">
+<section>
+<h2>Floor plan</h2>
+<div class="row" id="floors"></div>
+<canvas id="plan" aria-label="Floor plan. Drag rooms to move them."></canvas>
+<div class="row"><select id="type" aria-label="Room type"></select><button id="add" class="go">Add room</button></div>
+<div class="row">
+<label>X offset<input id="rx" type="number" min="0" step="0.1"></label>
+<label>Y offset<input id="ry" type="number" min="0" step="0.1"></label>
+<label>Room width<input id="rw" type="number" min="1" step="0.1"></label>
+<label>Room depth<input id="rd" type="number" min="1" step="0.1"></label>
+<button id="del">Delete room</button>
+</div>
+<div id="warn" role="status"></div>
+</section>
+<section>
+<h2>Massing model</h2>
+<div class="row"><button id="build" class="go">Build sequence</button><button id="left">Turn left</button><button id="right">Turn right</button></div>
+<canvas id="view" aria-label="3D view. Drag to rotate."></canvas>
+</section>
+</div>
+<h2>Feasibility and programme</h2>
+<div class="row"><label>Cost per m² (Rs)<input id="rate" type="number" min="0" step="1000"></label></div>
+<table id="out"></table>
+<p>This is an early concept estimate using your rate and simple time assumptions. It is not a structural design or a quote; have an architect or engineer check anything you plan to build.</p>
+<h2 id="famous">Famous buildings to learn from</h2>
+<div class="row" id="kinds"></div>
+<div id="rail" tabindex="0" role="region" aria-label="Famous buildings, scroll sideways"></div>
+<h2 id="process">From sketch to site</h2>
+<ol class="steps"><li><b>Brief.</b> List the rooms you need and the size of the plot.</li><li><b>Layout.</b> Place rooms to scale and stack the floors.</li><li><b>Massing.</b> Turn the model to judge height and form.</li><li><b>Feasibility.</b> Enter a local rate and compare options.</li><li><b>Professional design.</b> Take the concept to a licensed architect and engineer.</li></ol>
+</main>
+<footer>Draftyard, a concept design and planning studio.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const TYPES={Living:["#e8e4da",5,4],Bedroom:["#dde3e8",4,3.5],Kitchen:["#ebe0d8",3.5,3],Bathroom:["#d6e4e2",2,2.5],Office:["#e3dfe8",3,3],Garage:["#d9dadb",3.5,5.5],Garden:["#d3dfcb",4,3]};
+const r=(t,x,y,f=0,w=TYPES[t][1],d=TYPES[t][2])=>({t,x,y,f,w,d});
+const PRE={
+home:{pw:12,pd:12,list:[r("Living",0,0),r("Kitchen",5,0),r("Bathroom",8.5,0),r("Garage",8.5,6),r("Garden",0,8),r("Bedroom",0,0,1),r("Bedroom",4,0,1),r("Bathroom",8,0,1)]},
+studio:{pw:8,pd:8,list:[r("Living",0,0),r("Kitchen",0,4),r("Bathroom",5,0)]},
+office:{pw:14,pd:10,list:[r("Living",0,0,0,6,5),r("Office",6,0),r("Office",9,0),r("Bathroom",12,0),r("Office",0,0,1,5,5),r("Office",5,0,1,5,5)]}};
+let S,floor=0,sel=null,yaw=.7,start=0;
+const copy=o=>JSON.parse(JSON.stringify(o));
+function load(k){S={...copy(PRE[k]),fh:S?S.fh:3,rate:S?S.rate:60000};floor=0;sel=null;sync()}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),snap=v=>Math.round(v*10)/10;
+function fit(o){o.w=clamp(o.w,1,S.pw);o.d=clamp(o.d,1,S.pd);o.x=clamp(o.x,0,S.pw-o.w);o.y=clamp(o.y,0,S.pd-o.d)}
+const hit=(a,b)=>a.f===b.f&&a.x<b.x+b.w-.001&&b.x<a.x+a.w-.001&&a.y<b.y+b.d-.001&&b.y<a.y+a.d-.001;
+function setup(c){const k=devicePixelRatio||1,s=c.clientWidth;if(c.width!==Math.round(s*k))c.width=c.height=Math.round(s*k);const g=c.getContext("2d");g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,s,s);return[g,s]}
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
+function scale(s){return(s-20)/Math.max(S.pw,S.pd)}
+function drawPlan(){
+const[g,s]=setup($("plan")),k=scale(s);
+g.strokeStyle=css("--line");g.lineWidth=.5;
+for(let i=0;i<=S.pw;i++){g.beginPath();g.moveTo(10+i*k,10);g.lineTo(10+i*k,10+S.pd*k);g.stroke()}
+for(let j=0;j<=S.pd;j++){g.beginPath();g.moveTo(10,10+j*k);g.lineTo(10+S.pw*k,10+j*k);g.stroke()}
+for(const o of S.list.filter(o=>o.f===floor)){
+const bad=S.list.some(p=>p!==o&&hit(o,p));
+g.fillStyle=TYPES[o.t][0];g.fillRect(10+o.x*k,10+o.y*k,o.w*k,o.d*k);
+g.lineWidth=Math.max(2,.2*k);g.strokeStyle=bad?"#d51f1f":o===sel?"#1668c7":"#2b2f33";g.strokeRect(10+o.x*k,10+o.y*k,o.w*k,o.d*k);
+g.fillStyle="#10223a";g.font="600 11px sans-serif";g.fillText(o.t,14+o.x*k,23+o.y*k,o.w*k-8);g.font="10px sans-serif";g.fillText(o.w.toFixed(1)+" × "+o.d.toFixed(1),14+o.x*k,35+o.y*k,o.w*k-8);g.fillText((o.w*o.d).toFixed(1)+" m²",14+o.x*k,47+o.y*k,o.w*k-8)}
+}
+function drawView(now){
+const[g,s]=setup($("view")),c=Math.cos(yaw),n=Math.sin(yaw);
+const top=Math.max(0,...S.list.map(o=>o.f))+1;
+const k=(s-24)/Math.max(Math.hypot(S.pw,S.pd),top*S.fh+Math.hypot(S.pw,S.pd)*.55);
+const P=(x,y,z)=>{x-=S.pw/2;y-=S.pd/2;return[s/2+(x*c-y*n)*k,s/2+((x*n+y*c)*.55-z*.8+top*S.fh*.35)*k]};
+const poly=(pts,col,shade)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=col;g.fill();if(shade){g.fillStyle=`rgba(0,10,40,${shade})`;g.fill()}g.strokeStyle="#3a4046";g.lineWidth=1;g.stroke()};
+poly([P(0,0,0),P(S.pw,0,0),P(S.pw,S.pd,0),P(0,S.pd,0)],"rgba(120,150,190,.3)");
+const before=(a,b)=>(a.x+a.w<=b.x+.001&&n>=0)||(b.x+b.w<=a.x+.001&&n<0)||(a.y+a.d<=b.y+.001&&c>=0)||(b.y+b.d<=a.y+.001&&c<0);
+let step=0;
+for(let f=0;f<top;f++){
+const left=S.list.filter(o=>o.f===f);
+while(left.length){
+let i=left.findIndex(a=>!left.some(b=>b!==a&&before(b,a)&&!before(a,b)));
+const o=left.splice(Math.max(i,0),1)[0];
+let t=start?clamp((now-start-step++*260)/700,0,1):1;if(!t)continue;t=1-Math.pow(1-t,3);
+const z=f*S.fh+(1-t)*2,h=o.t==="Garden"?.15:S.fh*t,col=TYPES[o.t][0];
+const q=[[o.x,o.y],[o.x+o.w,o.y],[o.x+o.w,o.y+o.d],[o.x,o.y+o.d]];
+[[0,-1],[1,0],[0,1],[-1,0]].forEach(([nx,ny],j)=>{if(nx*n+ny*c>0){const a=q[j],b=q[(j+1)%4];poly([P(...a,z),P(...b,z),P(...b,z+h),P(...a,z+h)],col,nx?.35:.18)}});
+poly(q.map(p=>P(...p,z+h)),col)}
+}
+if(start){if(now-start<S.list.length*260+700)requestAnimationFrame(drawView);else start=0}
+}
+function report(){
+const rooms=S.list.filter(o=>o.t!=="Garden"),area=rooms.reduce((a,o)=>a+o.w*o.d,0),cost=area*S.rate,m=v=>"Rs "+Math.round(v).toLocaleString();
+const phases=[["Design and approvals",6,.08],["Site work and foundation",Math.ceil(3+area/60),.2],["Structure and walls",Math.ceil(4+area/25),.37],["Plumbing and electrical",Math.ceil(2+area/60),.15],["Finishes and handover",Math.ceil(3+area/40),.2]];
+let w=1;
+const plot=S.pw*S.pd,foot=rooms.filter(o=>!o.f).reduce((a,o)=>a+o.w*o.d,0);
+$("out").innerHTML=`<tr><td>Plot area</td><td>${plot.toFixed(1)} m²</td></tr><tr><td>Ground coverage</td><td>${(foot/plot*100).toFixed(1)}%</td></tr><tr><td>Floor area ratio</td><td>${(area/plot).toFixed(2)}</td></tr><tr><td>Gross room area (garden excluded)</td><td>${area.toFixed(1)} m²</td></tr><tr><td><b>Estimated total</b></td><td><b>${m(cost)}</b></td></tr>`+phases.map(([name,len,share])=>{const from=w;w+=len;return`<tr><td>${name}<br><small>Weeks ${from} to ${w-1}</small></td><td>${m(cost*share)}</td></tr>`}).join("");
+const over=S.list.some((a,i)=>S.list.some((b,j)=>i<j&&hit(a,b)));
+const gap=S.list.some(o=>o.f>0&&!S.list.some(p=>p.f===o.f-1&&p.t!=="Garden"&&p.x<o.x+o.w&&o.x<p.x+p.w&&p.y<o.y+o.d&&o.y<p.y+p.d));
+$("warn").textContent=over?"Some rooms overlap (red outline). Drag them apart.":gap?"An upper room has nothing under it. Move it over a lower room.":"";
+}
+function draw(){start=0;drawPlan();drawView();report();try{localStorage.setItem("draftyard",JSON.stringify(S))}catch(e){}}
+function sync(){
+for(const k of["pw","pd","fh","rate"])$(k).value=S[k];
+for(const[i,p]of[["rx","x"],["ry","y"]]){$(i).value=sel?sel[p]:"";$(i).disabled=!sel}
+$("rw").value=sel?sel.w:"";$("rd").value=sel?sel.d:"";$("rw").disabled=$("rd").disabled=$("del").disabled=!sel;
+$("floors").innerHTML=["Ground","First","Second"].map((n,i)=>`<button data-f="${i}" aria-pressed="${i===floor}">${n} floor</button>`).join("");
+draw()}
+$("type").innerHTML=Object.keys(TYPES).map(t=>`<option>${t}</option>`).join("");
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>load(b.dataset.t));
+$("floors").onclick=e=>{if(e.target.dataset.f){floor=+e.target.dataset.f;sel=null;sync()}};
+for(const[id,a,b]of[["pw",6,40],["pd",6,40],["fh",2.4,6],["rate",0,1e8]])$(id).onchange=e=>{S[id]=clamp(+e.target.value||a,a,b);S.list.forEach(fit);sync()};
+for(const[id,key]of[["rx","x"],["ry","y"],["rw","w"],["rd","d"]])$(id).onchange=e=>{if(sel){sel[key]=snap(+e.target.value||0);fit(sel);sync()}};
+$("add").onclick=()=>{const o=r($("type").value,0,0,floor);fit(o);
+search:for(let y=0;y<=S.pd-o.d;y+=.5)for(let x=0;x<=S.pw-o.w;x+=.5)if(!S.list.some(p=>hit({...o,x,y},p))){o.x=x;o.y=y;break search}
+S.list.push(o);sel=o;sync()};
+$("del").onclick=()=>{S.list=S.list.filter(o=>o!==sel);sel=null;sync()};
+let drag=null,spin=null;
+const at=e=>{const b=$("plan").getBoundingClientRect(),k=scale(b.width);return[(e.clientX-b.left-10)/k,(e.clientY-b.top-10)/k]};
+$("plan").onpointerdown=e=>{const[x,y]=at(e);sel=[...S.list].reverse().find(o=>o.f===floor&&x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.d)||null;if(sel){drag=[x-sel.x,y-sel.y];$("plan").setPointerCapture(e.pointerId)}sync()};
+$("plan").onpointermove=e=>{if(!drag)return;const[x,y]=at(e);sel.x=snap(x-drag[0]);sel.y=snap(y-drag[1]);fit(sel);draw()};
+$("plan").onpointerup=$("plan").onpointercancel=()=>drag=null;
+const turn=d=>{yaw+=d;if(!start)drawView()};
+$("view").onpointerdown=e=>{spin=e.clientX;$("view").setPointerCapture(e.pointerId)};
+$("view").onpointermove=e=>{if(spin!==null){turn((e.clientX-spin)*.01);spin=e.clientX}};
+$("view").onpointerup=$("view").onpointercancel=()=>spin=null;
+$("left").onclick=()=>turn(-.4);$("right").onclick=()=>turn(.4);
+$("build").onclick=()=>{const idle=!start;start=performance.now();if(idle)requestAnimationFrame(drawView)};
+onresize=draw;matchMedia("(prefers-color-scheme:dark)").onchange=draw;
+try{S=JSON.parse(localStorage.getItem("draftyard"))}catch(e){}
+S&&S.list?sync():(S=null,load("home"));
+</script>
+<script>
+PRE.villa={pw:18,pd:16,list:[r("Living",0,0,0,7,5),r("Kitchen",7,0,0,4,4),r("Garage",14,0),r("Garden",5,6,0,7,6),r("Bedroom",0,5),r("Bathroom",0,8.5),r("Bedroom",0,0,1,5,5),r("Office",5,0,1,4,4)]};
+PRE.shop={pw:10,pd:14,list:[r("Living",0,0,0,10,8),r("Bathroom",0,8),r("Office",2,8,0,4,3),r("Office",0,0,1,5,6),r("Office",5,0,1,5,6),r("Living",0,0,2,6,6)]};
+const NAMES={home:"Family house",studio:"Studio flat",office:"Small office",villa:"Courtyard villa",shop:"Shop with offices"};
+for(const k in NAMES){const p=PRE[k],m=Math.max(p.pw,p.pd),b=document.createElement("button");
+b.innerHTML=`<svg viewBox="-1 -1 ${m+2} ${m+2}">${p.list.filter(o=>!o.f).map(o=>`<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.d}" fill="${TYPES[o.t][0]}" stroke="#56606b" stroke-width=".25"/>`).join("")}</svg>${NAMES[k]}<br><small>${p.pw} × ${p.pd} m plot</small>`;
+b.onclick=()=>{load(k);$("studio").scrollIntoView()};$("gallery").append(b)}
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function hero(t){const[g,s]=setup($("hero")),a=calm?.7:t/6000,c=Math.cos(a),n=Math.sin(a),k=s/15;
+const P=(x,y,z)=>[s/2+(x*c-y*n)*k,s*.72+((x*n+y*c)*.5-z*.85)*k];
+const box=(x,y,w,d,z,h,col)=>{const q=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();
+for(const zz of[z,z+h]){q.forEach((p,i)=>i?g.lineTo(...P(...p,zz)):g.moveTo(...P(...p,zz)));g.closePath()}
+q.forEach(p=>{g.moveTo(...P(...p,z));g.lineTo(...P(...p,z+h))});g.stroke()};
+for(let i=-5;i<=5;i++){box(i,-5,0,10,0,0,"#2b3a63");box(-5,i,10,0,0,0,"#2b3a63")}
+for(let f=0;f<4;f++)box(-3,-2.5,f<2?6:4,5,f*1.6,1.6,"#e8edf8");box(1,-2.5,2,5,3.2,.2,"#d9ad55");box(-2,-1.5,2,2,6.4,1,"#d9ad55");
+if(!calm)requestAnimationFrame(hero)}
+requestAnimationFrame(hero);
+</script>
+<style>#rail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:12px}#rail article{flex:0 0 min(270px,82%);scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-top:4px solid #d9ad55;padding:16px}#rail h3{margin:0 0 6px;font-size:1.2rem}#rail a{color:inherit;font-weight:600}</style>
+<script>
+const BUILDINGS=[
+["Houses","Fallingwater","Frank Lloyd Wright","Pennsylvania, USA, 1937","Cantilevered terraces sit over a waterfall. Study how a house can work with its site.","Fallingwater"],
+["Houses","Villa Savoye","Le Corbusier and Pierre Jeanneret","Poissy, France, 1931","Raised on slim columns, with an open plan, ribbon windows and a roof garden.","Villa_Savoye"],
+["Houses","Farnsworth House","Ludwig Mies van der Rohe","Illinois, USA, 1951","A glass pavilion that shows how little a home needs to define space.","Farnsworth_House"],
+["Apartments","Unité d’Habitation","Le Corbusier","Marseille, France, 1952","Duplex flats and shared services stacked into one large block.","Unit%C3%A9_d%27habitation"],
+["Apartments","Habitat 67","Moshe Safdie","Montreal, Canada, 1967","Stacked modules give many homes their own roof terrace.","Habitat_67"],
+["Offices","Seagram Building","Mies van der Rohe with Philip Johnson","New York, USA, 1958","A bronze and glass tower set back behind a public plaza.","Seagram_Building"],
+["Offices","Lloyd’s Building","Richard Rogers","London, UK, 1986","Lifts and services sit outside, leaving flexible floors inside.","Lloyd%27s_building"],
+["Shops and mixed use","Galleria Vittorio Emanuele II","Giuseppe Mengoni","Milan, Italy, 1877","A glass-roofed arcade that works as both shopping centre and street.","Galleria_Vittorio_Emanuele_II"],
+["Shops and mixed use","Rockefeller Center","Raymond Hood and associated architects","New York, USA, 1930s","Offices, shops and public space planned as one district.","Rockefeller_Center"],
+["Landmarks","Badshahi Mosque","Built under Emperor Aurangzeb","Lahore, Pakistan, 1673","A vast courtyard and red sandstone show the power of symmetry and scale.","Badshahi_Mosque"],
+["Landmarks","Sydney Opera House","Jørn Utzon","Sydney, Australia, 1973","Shell roofs whose geometry was resolved from parts of a sphere.","Sydney_Opera_House"],
+["Landmarks","Burj Khalifa","Adrian Smith, SOM","Dubai, UAE, 2010","A buttressed core lets the tower reach 828 metres.","Burj_Khalifa"]];
+function show(kind){$("kinds").innerHTML=["All",...new Set(BUILDINGS.map(b=>b[0]))].map(k=>`<button aria-pressed="${k===kind}">${k}</button>`).join("");
+$("rail").innerHTML=BUILDINGS.filter(b=>kind==="All"||b[0]===kind).map(([k,name,who,where,why,page])=>`<article><h3>${name}</h3><small>${who}<br>${where}</small><p>${why}</p><a href="https://en.wikipedia.org/wiki/${page}" target="_blank" rel="noopener">Photos and history</a></article>`).join("");$("rail").scrollLeft=0}
+$("kinds").onclick=e=>{if(e.target.tagName==="BUTTON")show(e.target.textContent)};
+const KIND={home:"Houses",studio:"Apartments",office:"Offices",villa:"Houses",shop:"Shops and mixed use"};
+[...$("gallery").children].forEach((b,i)=>b.addEventListener("click",()=>show(KIND[Object.keys(NAMES)[i]])));
+document.querySelectorAll("[data-t]").forEach(b=>b.addEventListener("click",()=>show(KIND[b.dataset.t])));
+show("All");
+</script>
+</body>
+</html>
